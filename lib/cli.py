@@ -37,7 +37,7 @@ async def process_url(options, location, url):
         status = str(status) or repr(status)
     else:
         if status.ok and (not options.verbose):
-            return
+            return None
         if status.location is not None:
             what += ' -> ' + status.location
     (path, n) = location
