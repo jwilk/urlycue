@@ -47,7 +47,7 @@ class Status:
 
     def __str__(self):
         hs = self.code
-        return f'{hs} {hs.phrase}'  # pylint: disable=missing-format-attribute
+        return f'{hs} {hs.phrase}'
 
 status_ok = Status(code=http.HTTPStatus.OK)
 assert status_ok.ok
