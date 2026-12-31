@@ -72,6 +72,13 @@ def extract_urls_from_file(path):
                 location = (file.name, n)
                 yield (location, url)
 
+def report_os_error(ctx, exc):
+    '''
+    report OSError to stderr
+    '''
+    prog = argparse.ArgumentParser().prog
+    print(f'{prog}: {ctx}: {exc.strerror}', file=sys.stderr)
+
 async def queue_files(context, paths):
     '''
     add URLs from files to the input queue
@@ -79,7 +86,13 @@ async def queue_files(context, paths):
     queue = context.input_queue
     j = 0
     for path in paths:
-        for (location, url) in extract_urls_from_file(path):
+        def _extract_urls(path):
+            try:
+                yield from extract_urls_from_file(path)
+            except OSError as exc:
+                report_os_error(path, exc)
+                context.ok = False
+        for (location, url) in _extract_urls(path):
             await queue.put((j, location, url))
             j += 1
     for i in range(n_workers):
@@ -118,22 +131,25 @@ async def async_process_files(options, paths):
     context.options = options
     context.input_queue = asyncio.Queue()
     context.output_queue = asyncio.Queue()
+    context.ok = True
     tasks = [queue_files(context, paths)]
     tasks += [process_results(context)]
     tasks += [process_input_queue(context) for i in range(n_workers)]
     await asyncio.gather(*tasks)
+    return context.ok
 
 def process_files(options, paths):
     '''
     check all files
     '''
-    asyncio.run(async_process_files(options, paths))
+    ok = asyncio.run(async_process_files(options, paths))
     atexit.register(  # https://github.com/aio-libs/aiohttp/issues/1115
         warnings.filterwarnings,
         action='ignore',
         message='^unclosed transport ',
         category=ResourceWarning,
     )
+    return ok
 
 class VersionAction(argparse.Action):
     '''
@@ -185,7 +201,8 @@ def main():
     paths = options.files
     del options.files
     setup_logging(debug=options.debug)
-    process_files(options, paths)
+    ok = process_files(options, paths)
+    sys.exit(not ok)
 
 __all__ = ['main']
 
