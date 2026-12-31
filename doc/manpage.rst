@@ -8,7 +8,7 @@ command-line URL checker
 
 :manual section: 1
 :version: urlycue 0.3.4
-:date: 2024-02-12
+:date: 2026-12-31
 
 Synopsis
 --------
